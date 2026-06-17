@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -435,12 +436,116 @@ func sendReport(ctx context.Context, cfg *config.Config, from, to string) error 
 
 	rangeFrom, rangeTo := rep.DateRange()
 	subject := "Berichtsheft " + rangeFrom + " - " + rangeTo
-	body := buildBody(rangeFrom, rangeTo, rep.Warnings)
+
+	summary, err := buildSaldoSummary(ctx, cfg, user, from, to)
+	if err != nil {
+		log.Warn("could not compute saldo summary; sending report without it", "err", err)
+		summary = nil
+	}
+
+	body := buildBody(rangeFrom, rangeTo, rep.Warnings, summary)
 	if err := mail.Send(cfg, subject, body, &mail.Attachment{Name: filename, Data: pdf}); err != nil {
 		return err
 	}
 	log.Info("report sent", "file", filename, "to", cfg.SMTPTo)
 	return nil
+}
+
+type saldoSummary struct {
+	Ausbildungsjahr      int
+	Week                 report.Saldo
+	Month                report.Saldo
+	Year                 report.Saldo
+	AusbildungsjahrSaldo report.Saldo
+}
+
+func buildSaldoSummary(ctx context.Context, cfg *config.Config, user *actitime.User, weekFrom, weekTo string) (*saldoSummary, error) {
+	client := newActiTime(cfg)
+
+	end, err := time.Parse("2006-01-02", weekTo)
+	if err != nil {
+		return nil, err
+	}
+	weekStart, err := time.Parse("2006-01-02", weekFrom)
+	if err != nil {
+		return nil, err
+	}
+
+	ajNum, err := report.Ausbildungsjahr(cfg.Ausbildungsbeginn, end)
+	if err != nil {
+		return nil, err
+	}
+	ajStart, err := report.AusbildungsjahrStart(cfg.Ausbildungsbeginn, end)
+	if err != nil {
+		return nil, err
+	}
+
+	yearStart := time.Date(end.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	walkStart := ajStart
+	if yearStart.Before(walkStart) {
+		walkStart = yearStart
+	}
+
+	var aj, year, month report.Saldo
+	for cur := firstOfMonth(walkStart); !cur.After(end); cur = firstOfMonth(cur).AddDate(0, 1, 0) {
+		chunkEnd := lastOfMonth(cur)
+		if chunkEnd.After(end) {
+			chunkEnd = end
+		}
+		s, err := chunkSaldo(ctx, client, user.ID, cur, chunkEnd)
+		if err != nil {
+			return nil, err
+		}
+		if !cur.Before(ajStart) {
+			aj.Ist += s.Ist
+			aj.Soll += s.Soll
+		}
+		if !cur.Before(yearStart) {
+			year.Ist += s.Ist
+			year.Soll += s.Soll
+		}
+		month = s
+	}
+
+	week, err := chunkSaldo(ctx, client, user.ID, weekStart, end)
+	if err != nil {
+		return nil, err
+	}
+
+	return &saldoSummary{
+		Ausbildungsjahr:      ajNum,
+		Week:                 week,
+		Month:                month,
+		Year:                 year,
+		AusbildungsjahrSaldo: aj,
+	}, nil
+}
+
+func firstOfMonth(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
+}
+
+func lastOfMonth(t time.Time) time.Time {
+	return firstOfMonth(t).AddDate(0, 1, -1)
+}
+
+func chunkSaldo(ctx context.Context, client *actitime.Client, userID int, from, to time.Time) (report.Saldo, error) {
+	fromYMD := from.Format("2006-01-02")
+	toYMD := to.Format("2006-01-02")
+
+	timetracks, err := client.FetchTimetrack(ctx, userID, fromYMD, toYMD)
+	if err != nil {
+		return report.Saldo{}, err
+	}
+	leave, err := client.FetchLeavetime(ctx, userID, fromYMD, toYMD)
+	if err != nil {
+		return report.Saldo{}, err
+	}
+	schedule, err := client.FetchSchedule(ctx, userID, fromYMD, toYMD)
+	if err != nil {
+		return report.Saldo{}, err
+	}
+	return report.SumSaldo(timetracks, leave, schedule), nil
 }
 
 func generatePDF(cfg *config.Config, outDir, from, to string) error {
@@ -638,9 +743,16 @@ func renderPDF(ctx context.Context, rep *report.Report, user *actitime.User) ([]
 	return pdf, from + "_" + to + ".pdf", nil
 }
 
-func buildBody(from, to string, warnings []string) string {
+func buildBody(from, to string, warnings []string, sum *saldoSummary) string {
 	var b strings.Builder
 	b.WriteString("Anbei das Berichtsheft für den Zeitraum " + from + " bis " + to + ".\n")
+	if sum != nil {
+		b.WriteString("\nAusbildungsjahr: " + strconv.Itoa(sum.Ausbildungsjahr) + "\n")
+		b.WriteString("Wochensaldo: " + sum.Week.BalanceHM() + " (Ist " + sum.Week.IstHM() + " / Soll " + sum.Week.SollHM() + ")\n")
+		b.WriteString("Monatssaldo: " + sum.Month.BalanceHM() + " (Ist " + sum.Month.IstHM() + " / Soll " + sum.Month.SollHM() + ")\n")
+		b.WriteString("Jahressaldo: " + sum.Year.BalanceHM() + " (Ist " + sum.Year.IstHM() + " / Soll " + sum.Year.SollHM() + ")\n")
+		b.WriteString("Ausbildungsjahressaldo: " + sum.AusbildungsjahrSaldo.BalanceHM() + " (Ist " + sum.AusbildungsjahrSaldo.IstHM() + " / Soll " + sum.AusbildungsjahrSaldo.SollHM() + ")\n")
+	}
 	if len(warnings) > 0 {
 		b.WriteString("\nHinweise:\n")
 		for _, w := range warnings {
