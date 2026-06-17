@@ -102,17 +102,26 @@ default branch and on `v*` tags, builds and pushes the image to GHCR
 ### Docker Compose
 
 ```sh
-docker compose up -d --build        # long-running scheduler (report + reminder)
+docker compose pull                 # fetch the latest published image from GHCR
+docker compose up -d                # long-running scheduler (report + reminders)
 docker compose logs -f              # follow the logs
-docker compose run --rm berichtsheft --remind          # one-off reminder
-docker compose run --rm berichtsheft --pdf --out /out  # write PDF to ./out
-docker compose run --rm berichtsheft --all --out /out  # all weeks to ./out
+docker compose run --rm berichtsheft --remind        # one-off weekly reminder
+docker compose run --rm berichtsheft --remind-daily  # one-off daily reminder
+docker compose run --rm berichtsheft --check         # verify config/actiTIME/SMTP
 ```
 
-Config comes from `.env` via `env_file`. The compose file forces
-`CHROME_PATH=/usr/bin/chromium` so a host-only `CHROME_PATH` in your `.env` (e.g.
-a macOS path) does not leak into the container. Manual `--pdf` / `--all` runs land
-in `./out` on the host through the mounted volume.
+The compose service runs the prebuilt GHCR image (`pull_policy: always`, no local
+build). Config comes from `.env` via `env_file`, and `CHROME_PATH=/usr/bin/chromium`
+is forced so a host-only `CHROME_PATH` in your `.env` (e.g. a macOS path) does not
+leak into the container.
+
+For local development, `docker-compose.dev.yml` builds the image from source and
+mounts `./out` so `--pdf` / `--all` runs land on the host:
+
+```sh
+docker compose -f docker-compose.dev.yml run --rm berichtsheft --pdf --out /out
+docker compose -f docker-compose.dev.yml run --rm berichtsheft --all --out /out
+```
 
 ## Scheduling
 

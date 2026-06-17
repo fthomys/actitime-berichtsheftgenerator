@@ -1,0 +1,11 @@
+services:
+  berichtsheft:
+    build: .
+    image: berichtsheft:dev
+    container_name: berichtsheft-dev
+    pull_policy: build
+    env_file: .env
+    environment:
+      CHROME_PATH: /usr/bin/chromium
+    volumes:
+      - ./out:/out
