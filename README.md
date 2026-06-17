@@ -10,33 +10,65 @@
 
 ## Configuration
 
-All configuration is via environment variables. See `.env.example` for the full
-list. Required: `ACTITIME_USERNAME`, `ACTITIME_PASSWORD`, `AUSBILDUNGSBEGINN`.
-For the mailing modes also: `SMTP_HOST`, `SMTP_FROM`, `SMTP_TO`.
+All configuration is via environment variables (a `.env` file in the working
+directory is loaded automatically; real environment variables take precedence).
+See `.env.example` for a ready-to-copy template.
 
-Note: the actiTIME password must not contain a colon (`:`).
+In the "Required" column, "sending" means the variable is required whenever the
+app sends mail: the scheduler with at least one active cron, `--once`, `--remind`,
+`--remind-daily`, or `--check`. It is not needed for `--pdf` / `--all`.
 
-`SMTP_TO` accepts one or more recipients separated by comma or semicolon.
-`SMTP_CC` and `SMTP_BCC` are optional and use the same format.
+### actiTIME
 
-Transient actiTIME/SMTP failures (network, timeout, HTTP 5xx/429, temporary SMTP
-errors) are retried with exponential backoff. Authentication errors and other 4xx
-responses are not retried. Tune with `RETRY_ATTEMPTS` (default 3) and
-`RETRY_BACKOFF` (default `2s`).
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `ACTITIME_BASE_URL` | yes | (none) | actiTIME API base URL. |
+| `ACTITIME_USERNAME` | yes | (none) | actiTIME username (HTTP Basic auth). |
+| `ACTITIME_PASSWORD` | yes | (none) | actiTIME password. Must not contain a colon (`:`). |
+| `AUSBILDUNGSBEGINN` | yes | (none) | Apprenticeship start date `YYYY-MM-DD`. Drives the Ausbildungsjahr and report number. |
 
-Set `REPORT_SHOW_TOTAL=true` to print the weekly hour sum in the report header
-(opt-in, off by default).
+### SMTP
 
-Logging is structured via `LOG_LEVEL` (`debug`, `info` default, `warn`, `error`)
-and `LOG_FORMAT` (`text` default, or `json`).
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `SMTP_HOST` | sending | (none) | SMTP server hostname. |
+| `SMTP_PORT` | no | `587` | SMTP TCP port (1-65535). |
+| `SMTP_USERNAME` | no | (none) | SMTP auth user. If empty, no authentication is attempted. |
+| `SMTP_PASSWORD` | no | (none) | SMTP auth password. |
+| `SMTP_FROM` | sending | (none) | From address. |
+| `SMTP_TO` | sending | (none) | Recipient(s), comma or semicolon separated. |
+| `SMTP_CC` | no | (none) | CC recipient(s), comma or semicolon separated. |
+| `SMTP_BCC` | no | (none) | BCC recipient(s), comma or semicolon separated. |
+| `SMTP_TLS` | no | `starttls` | `starttls` (587), `ssl` (465), or `none`. |
+
+### Scheduling
+
+Cron values are standard 5-field expressions evaluated in `TZ`. Disable a schedule
+with `off` (also `none`, `disabled`, `false`, `no`, or empty).
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `SCHEDULE_CRON` | no | `0 18 * * 0` | Weekly report mail. |
+| `REMINDER_CRON` | no | `off` | Weekly reminder listing incomplete days of the current week. |
+| `DAILY_REMINDER_CRON` | no | `off` | Daily nudge if today is not fully booked yet, e.g. `30 16 * * 1-5`. |
+
+### Retry, report, logging, runtime
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `RETRY_ATTEMPTS` | no | `3` | Total attempts for transient actiTIME/SMTP failures (>= 1). |
+| `RETRY_BACKOFF` | no | `2s` | Base backoff as a Go duration; grows exponentially. |
+| `REPORT_SHOW_TOTAL` | no | `false` | Show the weekly hour sum in the report header. Truthy: `1`, `true`, `yes`, `on`. |
+| `LOG_LEVEL` | no | `info` | `debug`, `info`, `warn`, or `error`. |
+| `LOG_FORMAT` | no | `text` | `text` or `json`. |
+| `TZ` | no | `Europe/Berlin` | Timezone for cron evaluation and dates. |
+| `CHROME_PATH` | no | (none) | Path to the Chrome/Chromium binary for PDF rendering. Set to `/usr/bin/chromium` in the Docker image; set it locally if Chrome is not auto-detected. |
 
 ## Running
 
 ### Locally
 
-A `.env` file in the working directory is loaded automatically (real
-environment variables take precedence over it). Copy `.env.example` to `.env`
-and fill it in.
+Copy `.env.example` to `.env` and fill it in (see [Configuration](#configuration)).
 
 ```sh
 go build -o berichtsheft .

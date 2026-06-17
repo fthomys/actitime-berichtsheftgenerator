@@ -1,6 +1,6 @@
 services:
   berichtsheft:
-    image: ghcr.io/fthomys/berichtsheft-generator:latest
+    image: docker pull ghcr.io/fthomys/actitime-berichtsheftgenerator:latest
     container_name: berichtsheft
     restart: unless-stopped
     pull_policy: always
