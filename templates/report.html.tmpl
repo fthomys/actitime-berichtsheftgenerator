@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+    <meta charset="utf-8">
+    <title>{{ .FirstYMD }}_{{ .LastYMD }}</title>
+    <style>
+{{ .CSS }}
+        @page { size: A4; margin: 0; }
+        .report { page-break-after: always; }
+        .report:last-child { page-break-after: auto; }
+    </style>
+</head>
+
+<body>
+    {{ range .Weeks }}
+    <div class="report {{ if .TwoPage }}two-page-report{{ else }}one-page-report{{ end }}">
+        <div>
+            <div class="header">
+                <img src="{{ $.LogoDataURI }}" class="logo">
+                <h1>Ausbildungsnachweis</h1>
+                <p class="date-range">{{ .FirstDate }} - {{ .LastDate }}</p>
+            </div>
+            <div>
+                <div class="info-wrapper">
+                    <div>
+                        <div class="info info-left">
+                            <p>Name</p>
+                            <p>{{ $.FullName }}</p>
+                        </div>
+                        <div class="info info-left">
+                            <p>Abteilung</p>
+                            <p>{{ $.Department }}</p>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="info info-right">
+                            <p>Ausbildungsjahr</p>
+                            <p>{{ .YearOfApprenticeship }}</p>
+                            <p></p>
+                        </div>
+                        <div class="info info-right">
+                            <p>Ausbildungsnachweis Nr.</p>
+                            <p>{{ .ReportNumber }}</p>
+                        </div>
+                        {{ if $.ShowTotal }}
+                        <div class="info info-right">
+                            <p>Wochenstunden</p>
+                            <p>{{ .Total }}</p>
+                        </div>
+                        {{ end }}
+                    </div>
+                </div>
+            </div>
+            <table>
+                <tbody>
+                    <tr>
+                        <th>Tag</th>
+                        <th>Stunde</th>
+                        <th>Betriebliche Tätigkeiten, Unterricht, usw.</th>
+                    </tr>
+                    {{ range .Days }}
+                    <tr>
+                        <td class="date">
+                            {{ .Weekday }},<br />
+                            {{ .Date }}
+                        </td>
+                        <td class="time">{{ .Time }}</td>
+                        <td>{{ .Comment }}</td>
+                    </tr>
+                    {{ end }}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {{ end }}
+</body>
+
+</html>

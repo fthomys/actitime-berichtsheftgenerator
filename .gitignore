@@ -1,0 +1,4 @@
+/berichtsheft
+*.pdf
+.env
+/out/

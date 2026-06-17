@@ -1,0 +1,8 @@
+analyze
+berichtsheft-generator
+*.pdf
+.env
+.git
+README.md
+out
+docker-compose.yml

@@ -1,0 +1,11 @@
+services:
+  berichtsheft:
+    image: ghcr.io/fthomys/berichtsheft-generator:latest
+    build: .
+    container_name: berichtsheft
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      CHROME_PATH: /usr/bin/chromium
+    volumes:
+      - ./out:/out

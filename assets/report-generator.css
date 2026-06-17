@@ -1,0 +1,100 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Helvetica, sans-serif;
+    font-size: 0.9em;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.9em;
+    margin-top: 4em;
+}
+
+th {
+    text-align: left;
+    padding: 10px 0;
+}
+
+td {
+    border-top: 1px solid #333;
+    padding: 5px 0;
+    height: 150px;
+    vertical-align: top;
+}
+
+hr {
+    border: 1px solid #333;
+}
+
+.report {
+    width: 800px;
+    padding: 1em 2.5em;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.one-page-report {
+    height: 1126px;
+}
+
+.two-page-report {
+    height: 2252px;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 1em 0;
+}
+
+.logo {
+    width: 150px;
+    /* height: 23px; */
+}
+
+.date-range {
+    display: flex;
+}
+
+.info-wrapper {
+    display: flex;
+    justify-content: space-between;
+}
+
+.info {
+    display: flex;
+    margin: 1em 0;
+}
+
+.info>p:nth-child(1) {
+    font-weight: bold;
+}
+
+.info-left>p:nth-child(1) {
+    width: 120px;
+}
+
+.info-right>p:nth-child(1) {
+    width: 220px;
+}
+
+.date {
+    width: 100px;
+}
+
+.time {
+    width: 60px;
+}
+
