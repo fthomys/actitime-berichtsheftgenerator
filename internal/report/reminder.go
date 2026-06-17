@@ -51,7 +51,7 @@ func IncompleteDays(rep *Report, weekFrom string, schedule []int, now time.Time)
 	return out, nil
 }
 
-func IncompleteToday(rep *Report, schedule []int, now time.Time) *DayStatus {
+func IncompleteToday(rep *Report, schedule []int, now time.Time, minMinutes int) *DayStatus {
 	idx := weekdayValue(now)
 	if idx > 4 || idx >= len(schedule) {
 		return nil
@@ -59,6 +59,14 @@ func IncompleteToday(rep *Report, schedule []int, now time.Time) *DayStatus {
 	expected := schedule[idx]
 	if expected <= 0 {
 		return nil
+	}
+
+	floor := minMinutes
+	if floor <= 0 {
+		floor = 1
+	}
+	if floor > expected {
+		floor = expected
 	}
 
 	today := formatGerman(now)
@@ -70,7 +78,7 @@ func IncompleteToday(rep *Report, schedule []int, now time.Time) *DayStatus {
 			}
 		}
 	}
-	if mins >= expected {
+	if mins >= floor {
 		return nil
 	}
 

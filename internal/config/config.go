@@ -35,6 +35,7 @@ type Config struct {
 
 	DailyReminderCron     string
 	DailyReminderDisabled bool
+	DailyReminderMin      time.Duration
 
 	RetryAttempts int
 	RetryBackoff  time.Duration
@@ -137,6 +138,14 @@ func Load(mode Mode) (*Config, error) {
 		problems = append(problems, "RETRY_BACKOFF must be a valid duration (e.g. 2s)")
 	}
 	c.RetryBackoff = backoff
+
+	if v := strings.TrimSpace(os.Getenv("DAILY_REMINDER_MIN")); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < 0 {
+			problems = append(problems, "DAILY_REMINDER_MIN must be a valid non-negative duration (e.g. 4h)")
+		}
+		c.DailyReminderMin = d
+	}
 
 	if !logging.ValidLevel(c.LogLevel) {
 		problems = append(problems, "LOG_LEVEL must be one of debug, info, warn, error")

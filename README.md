@@ -50,7 +50,8 @@ with `off` (also `none`, `disabled`, `false`, `no`, or empty).
 | --- | --- | --- | --- |
 | `SCHEDULE_CRON` | no | `0 18 * * 0` | Weekly report mail. |
 | `REMINDER_CRON` | no | `off` | Weekly reminder listing incomplete days of the current week. |
-| `DAILY_REMINDER_CRON` | no | `off` | Daily nudge if today is not fully booked yet, e.g. `30 16 * * 1-5`. |
+| `DAILY_REMINDER_CRON` | no | `off` | Daily nudge when you likely forgot to book today, e.g. `30 16 * * 1-5`. |
+| `DAILY_REMINDER_MIN` | no | (empty) | Flextime threshold for the daily reminder (Go duration, e.g. `4h`). Fires when today's booked time is below it, capped at today's planned hours. Empty = only nag on completely empty days. |
 
 ### Retry, report, logging, runtime
 
@@ -93,7 +94,7 @@ go build -o berichtsheft .
 # Send a reminder for incomplete days of the current week now:
 ./berichtsheft --remind
 
-# Send a reminder if today is not fully booked yet:
+# Send a reminder if you likely forgot to book today:
 ./berichtsheft --remind-daily
 
 # Verify config, actiTIME login and SMTP without sending anything:
@@ -112,7 +113,7 @@ Flags:
 - `--out DIR` output directory for `--pdf` and `--all` (default current directory).
 - `--once` send a single report immediately and exit.
 - `--remind` send a reminder mail for incomplete days of the current week, then exit.
-- `--remind-daily` send a reminder mail if today is not fully booked yet (booked below the planned hours for today), then exit. Non-working days are skipped. Schedule it via `DAILY_REMINDER_CRON` at your desired cutoff time (e.g. 16:30).
+- `--remind-daily` send a reminder mail when you likely forgot to book today, then exit. By default it only fires on completely empty days (flextime-friendly, so leaving early is fine); set `DAILY_REMINDER_MIN` (e.g. `4h`) to also nag below a minimum. Non-working days are skipped. Schedule it via `DAILY_REMINDER_CRON` at your desired cutoff time (e.g. 16:30).
 - `--weekdate YYYY-MM-DD` report the week containing this date instead of the most recent one (works with `--pdf` and `--once`; ignored by the scheduler).
 - `--env FILE` path to the .env file to load (default `.env`, ignored if missing).
 
@@ -174,11 +175,14 @@ automatically, so no false alarms on holidays. It is `off` by default. The
 reminder is only sent when there is at least one incomplete day.
 
 `DAILY_REMINDER_CRON` is a third, independent cron for a daily nudge that checks
-*today only*: it fires when today is not fully booked yet at run time (booked
-below the planned hours for today) and is skipped on non-working days. Set the
-cron to the cutoff time you want, e.g. `30 16 * * 1-5` for weekdays at 16:30. It
-is `off` by default and runs in the same long-running daemon as the other
-schedules; if all three are `off` the container idles.
+*today only* and is meant to catch a forgotten entry rather than enforce a fixed
+8h day. By default it fires only when nothing is booked for today, so flextime
+(leaving early) does not trigger it; set `DAILY_REMINDER_MIN` (e.g. `4h`) to also
+nag when today is below that minimum (capped at today's planned hours).
+Non-working days are skipped. Set the cron to the cutoff time you want, e.g.
+`30 16 * * 1-5` for weekdays at 16:30. It is `off` by default and runs in the same
+long-running daemon as the other schedules; if all three are `off` the container
+idles.
 
 To verify the scheduler quickly, set it to a near-future minute, confirm the
 run, then restore the weekly value.

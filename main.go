@@ -331,7 +331,7 @@ func runDailyReminder(ctx context.Context, cfg *config.Config) error {
 		return err
 	}
 
-	day := report.IncompleteToday(rep, schedule, now)
+	day := report.IncompleteToday(rep, schedule, now, int(cfg.DailyReminderMin/time.Minute))
 	if day == nil {
 		log.Info("today complete or non-working day, no reminder needed")
 		return nil

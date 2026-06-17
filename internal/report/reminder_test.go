@@ -104,7 +104,7 @@ func TestIncompleteDaysSkipsFuture(t *testing.T) {
 	}
 }
 
-func TestIncompleteTodayMissing(t *testing.T) {
+func TestIncompleteTodayEmptyDefaultFlagsEmptyDay(t *testing.T) {
 	tts := []actitime.TimetrackDay{
 		{Date: "2026-06-08", Records: []actitime.Record{{Time: 480, Comment: sp("voll")}}},
 	}
@@ -114,16 +114,31 @@ func TestIncompleteTodayMissing(t *testing.T) {
 	}
 
 	now := mustDate(t, "2026-06-09")
-	day := IncompleteToday(rep, fullWeek(), now)
+	day := IncompleteToday(rep, fullWeek(), now, 0)
 	if day == nil {
-		t.Fatal("expected today (Tuesday) to be flagged")
+		t.Fatal("expected empty today (Tuesday) to be flagged")
 	}
 	if day.Date != "09.06.2026" || day.Minutes != 0 || day.ExpectedTime != "08:00" {
 		t.Errorf("today status wrong: %+v", day)
 	}
 }
 
-func TestIncompleteTodayPartial(t *testing.T) {
+func TestIncompleteTodayEmptyDefaultIgnoresPartial(t *testing.T) {
+	tts := []actitime.TimetrackDay{
+		{Date: "2026-06-08", Records: []actitime.Record{{Time: 120, Comment: sp("nur 2h, Gleitzeit")}}},
+	}
+	rep, err := Build(tts, nil, "2025-09-01")
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	now := mustDate(t, "2026-06-08")
+	if day := IncompleteToday(rep, fullWeek(), now, 0); day != nil {
+		t.Fatalf("with empty-only default a partial day (flextime) must not be flagged, got %+v", day)
+	}
+}
+
+func TestIncompleteTodayBelowMin(t *testing.T) {
 	tts := []actitime.TimetrackDay{
 		{Date: "2026-06-08", Records: []actitime.Record{{Time: 120, Comment: sp("nur 2h")}}},
 	}
@@ -133,9 +148,40 @@ func TestIncompleteTodayPartial(t *testing.T) {
 	}
 
 	now := mustDate(t, "2026-06-08")
-	day := IncompleteToday(rep, fullWeek(), now)
+	day := IncompleteToday(rep, fullWeek(), now, 240)
 	if day == nil || day.Time != "02:00" || day.ExpectedTime != "08:00" {
-		t.Fatalf("expected partial Monday flagged, got %+v", day)
+		t.Fatalf("expected Monday below 4h min flagged, got %+v", day)
+	}
+}
+
+func TestIncompleteTodayAboveMin(t *testing.T) {
+	tts := []actitime.TimetrackDay{
+		{Date: "2026-06-08", Records: []actitime.Record{{Time: 300, Comment: sp("5h, Gleitzeit ok")}}},
+	}
+	rep, err := Build(tts, nil, "2025-09-01")
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	now := mustDate(t, "2026-06-08")
+	if day := IncompleteToday(rep, fullWeek(), now, 240); day != nil {
+		t.Fatalf("5h is above the 4h min and must not be flagged, got %+v", day)
+	}
+}
+
+func TestIncompleteTodayMinCappedAtPlanned(t *testing.T) {
+	tts := []actitime.TimetrackDay{
+		{Date: "2026-06-08", Records: []actitime.Record{{Time: 120, Comment: sp("kurzer Tag voll")}}},
+	}
+	rep, err := Build(tts, nil, "2025-09-01")
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	schedule := []int{120, 480, 480, 480, 480}
+	now := mustDate(t, "2026-06-08")
+	if day := IncompleteToday(rep, schedule, now, 240); day != nil {
+		t.Fatalf("min must be capped at the day's planned hours, got %+v", day)
 	}
 }
 
@@ -149,7 +195,7 @@ func TestIncompleteTodayComplete(t *testing.T) {
 	}
 
 	now := mustDate(t, "2026-06-08")
-	if day := IncompleteToday(rep, fullWeek(), now); day != nil {
+	if day := IncompleteToday(rep, fullWeek(), now, 0); day != nil {
 		t.Fatalf("complete day must not be flagged, got %+v", day)
 	}
 }
@@ -161,7 +207,7 @@ func TestIncompleteTodayWeekend(t *testing.T) {
 	}
 
 	now := mustDate(t, "2026-06-13")
-	if day := IncompleteToday(rep, fullWeek(), now); day != nil {
+	if day := IncompleteToday(rep, fullWeek(), now, 0); day != nil {
 		t.Fatalf("Saturday must not be flagged, got %+v", day)
 	}
 }
@@ -174,7 +220,7 @@ func TestIncompleteTodayNonWorkingDay(t *testing.T) {
 
 	schedule := []int{480, 480, 0, 480, 480}
 	now := mustDate(t, "2026-06-10")
-	if day := IncompleteToday(rep, schedule, now); day != nil {
+	if day := IncompleteToday(rep, schedule, now, 0); day != nil {
 		t.Fatalf("non-working Wednesday (schedule 0) must not be flagged, got %+v", day)
 	}
 }
