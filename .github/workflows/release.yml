@@ -1,0 +1,77 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build binaries
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          targets="
+            linux/amd64
+            linux/386
+            linux/arm
+            linux/arm64
+            darwin/amd64
+            darwin/arm64
+            windows/amd64
+            windows/386
+            windows/arm64
+          "
+          for t in $targets; do
+            os=${t%/*}; arch=${t#*/}
+            suffix="$arch"
+            unset GOARM || true
+            if [ "$arch" = "arm" ]; then export GOARM=7; suffix="armv7"; fi
+            ext=""; [ "$os" = "windows" ] && ext=".exe"
+            out="dist/berichtsheft_${VERSION}_${os}_${suffix}${ext}"
+            echo "building $os/$arch -> $out"
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" \
+              go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "$out" .
+          done
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          ls -la dist
+
+      - name: Generate changelog
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          prev=$(git describe --tags --abbrev=0 "${VERSION}^" 2>/dev/null || true)
+          {
+            echo "## Changes"
+            echo
+            if [ -n "$prev" ]; then
+              git log --no-merges --pretty='- %s (%h)' "${prev}..${VERSION}"
+              echo
+              echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/${prev}...${VERSION}"
+            else
+              git log --no-merges --pretty='- %s (%h)' "${VERSION}"
+            fi
+          } > CHANGELOG_RELEASE.md
+          cat CHANGELOG_RELEASE.md
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: CHANGELOG_RELEASE.md
+          files: dist/*

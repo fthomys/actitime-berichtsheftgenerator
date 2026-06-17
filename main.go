@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
@@ -19,6 +20,39 @@ import (
 	"berichtsheft-generator/internal/mail"
 	"berichtsheft-generator/internal/report"
 )
+
+var version = "dev"
+
+func buildVersion() string {
+	if version != "" && version != "dev" {
+		return version
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		if v := bi.Main.Version; v != "" && v != "(devel)" {
+			return v
+		}
+		var rev string
+		var dirty bool
+		for _, s := range bi.Settings {
+			switch s.Key {
+			case "vcs.revision":
+				rev = s.Value
+			case "vcs.modified":
+				dirty = s.Value == "true"
+			}
+		}
+		if rev != "" {
+			if len(rev) > 12 {
+				rev = rev[:12]
+			}
+			if dirty {
+				rev += "-dirty"
+			}
+			return rev
+		}
+	}
+	return version
+}
 
 func main() {
 	once := flag.Bool("once", false, "send one report now and exit")
@@ -39,6 +73,7 @@ func main() {
 	}
 
 	logging.Setup(os.Getenv("LOG_LEVEL"), os.Getenv("LOG_FORMAT"))
+	slog.Info("berichtsheft-generator starting", "version", buildVersion())
 
 	var mode config.Mode
 	switch {

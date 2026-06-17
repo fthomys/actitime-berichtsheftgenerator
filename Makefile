@@ -1,9 +1,11 @@
 BINARY := berichtsheft
+VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+LDFLAGS := -X main.version=$(VERSION)
 
 .PHONY: build test vet tidy run pdf all remind check docker-build compose-up compose-logs clean
 
 build:
-	go build -trimpath -o $(BINARY) .
+	go build -trimpath -ldflags "$(LDFLAGS)" -o $(BINARY) .
 
 test:
 	go test ./...
